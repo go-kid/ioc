@@ -285,7 +285,7 @@ func (r *MyRunner) RunWithContext(ctx context.Context) error { return nil }
 func (c *MyComp) CloseWithContext(ctx context.Context) error { return nil }
 ```
 
-> **注意**：`Init(ctx)` 和 `AfterPropertiesSet(ctx)` 与基础接口方法名相同但签名不同，组件只能实现其中之一。`RunWithContext` 和 `CloseWithContext` 使用不同的方法名，允许组件同时实现原始和 Context 感知版本。
+> **注意**：`Init(ctx)` 和 `AfterPropertiesSet(ctx)` 与基础接口方法名相同但签名不同，组件只能实现其中之一。`RunWithContext` 和 `CloseWithContext` 使用不同的方法名，允许组件同时实现原始和 Context 感知版本。 两种生命周期形式各自独立发现：只实现 Context 感知版本即可；两者同时实现时，只通过 Context 版本调用一次。
 
 ### 6. 作用域
 
@@ -332,7 +332,17 @@ func (l *MyListener) OnEvent(event definition.ApplicationEvent) error {
 }
 ```
 
-内置事件：组件初始化后发布 `ComponentCreatedEvent`，Runner 全部完成后发布 `ApplicationStartedEvent`，关闭开始前发布 `ApplicationClosingEvent`。关闭时，destruction-aware 后置处理器按单例创建顺序逆序执行，随后并发执行 closer 组件。Prototype 实例由调用方管理，不会被容器自动销毁。
+内置事件：组件初始化后发布 `ComponentCreatedEvent`，Runner 全部完成后发布 `ApplicationStartedEvent`，关闭开始前发布 `ApplicationClosingEvent`。关闭时，destruction-aware 后置处理器按单例创建顺序逆序执行，随后 closer 组件按排序结果的逆序依次关闭（`Order()` 越大越早关闭；未实现 `Ordered` 的顺序不保证，需要确定性顺序请实现 `Ordered`）。Prototype 实例由调用方管理，不会被容器自动销毁。
+
+### 9. 扩展
+
+`ext/` 下是可选的 opt-in 包：
+
+- `ext/effect` — 可逆作用域清理（`Scope`：`Add` 返回幂等 disposer，清理按 LIFO；组件嵌入 `*effect.Scope` 即可随应用关闭自动清理）。
+- `ext/events` — typed `Event[T]`、`Waterfall[T]`、`Bail[T,R]`、`Serial[T,R]` 分发器，注册返回 disposer。
+- `ext/assembly` — `Bundle` / `Profile` / patch 分层装配，以及产出 `app.SetComponents` 输入的工厂 `Build`。
+
+SDD 开发流程见 [docs/sdd.md](docs/sdd.md)。
 
 ## 🏗️ 架构
 

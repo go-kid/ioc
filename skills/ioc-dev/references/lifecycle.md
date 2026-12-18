@@ -86,7 +86,7 @@ If a type implements both forms of the same hook, the context form is called.
 
 ## Runners and closers
 
-The current app discovers runners through `[]definition.ApplicationRunner` and closers through `[]definition.CloserComponent`. Therefore context-aware implementations must also provide the base method:
+Runner and closer discovery is interface based across both forms. A component may implement only the context-aware method (`RunWithContext` or `CloseWithContext`); it is still discovered and receives the context. Implementing both forms means the context form is called once (not the base form). Example:
 
 ```go
 func (r *Runner) Run() error { return nil }
@@ -96,9 +96,9 @@ func (c *Resource) Close() error { return nil }
 func (c *Resource) CloseWithContext(ctx context.Context) error { return nil }
 ```
 
-When both methods exist, the context form is used. Runners execute sequentially after refresh; `definition.Ordered` sorts lower values first, and `definition.Priority` places a component before ordinary ordered components.
+Runners execute sequentially after refresh; `definition.Ordered` sorts lower values first, and `definition.Priority` places a component before ordinary ordered components. Closers are sorted with the same helper and invoked sequentially in reverse order: a higher `Order()` closes earlier and unordered closers close before ordered ones. A component implementing both forms is executed once via the context form.
 
-`App.Close` publishes `ApplicationClosingEvent`, invokes `DestructionAwareComponentPostProcessor` callbacks for created singletons in reverse creation order, closes factory-owned resources such as the debug server, then runs closer components concurrently. Prototype instances are caller-owned and are not included in automatic destruction. `SetShutdownTimeout` supplies a deadline to `CloseWithContext`; it does not forcibly stop a closer or make `Close` return early.
+`App.Close` publishes `ApplicationClosingEvent`, invokes `DestructionAwareComponentPostProcessor` callbacks for created singletons in reverse creation order, closes factory-owned resources such as the debug server, then runs closer components sequentially in reverse sorted order. Closer errors are logged and do not stop later closers. Prototype instances are caller-owned and are not included in automatic destruction. `SetShutdownTimeout` supplies a deadline to `CloseWithContext`; it does not forcibly stop a closer or make `Close` return early.
 
 ## Events
 

@@ -100,3 +100,10 @@ Package `github.com/go-kid/ioc/ext/assembly`.
 - New tests: `unittest/component/life_cycle_test/context_discovery_test.go`; ext package tests.
 - Docs: `docs/sdd.md`, `docs/specs/TEMPLATE.md`, `AGENTS.md`, README.md + README_zh.md, ioc-dev/ioc-debug skills and lifecycle reference.
 - All acceptance criteria are covered by tests; no deviation from the contract.
+
+## Close-out
+
+- PR: https://github.com/go-kid/ioc/pull/5
+- Squash commit: `89ad80c` (merged 2026-12-18)
+- CI: `go test -race ./...`, coverage 75% gate, `go vet ./...`, `go build ./...` PASS
+- Skill validation: `skill-creator/quick_validate.py` → `ioc-dev`, `ioc-debug`, `ioc-test` all valid

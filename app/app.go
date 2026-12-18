@@ -12,19 +12,20 @@ import (
 	"github.com/go-kid/ioc/syslog"
 	"github.com/go-kid/ioc/util/framework_helper"
 	"github.com/pkg/errors"
-	"sync"
 	"time"
 )
 
 type App struct {
 	configure.Configure
 	container.Factory
-	registry           container.SingletonRegistry
-	shutdownTimeout    time.Duration
-	skipRunners        bool
-	ApplicationRunners []definition.ApplicationRunner        `wire:",required=false"`
-	CloserComponents   []definition.CloserComponent          `wire:",required=false"`
-	EventListeners     []definition.ApplicationEventListener `wire:",required=false"`
+	registry                      container.SingletonRegistry
+	shutdownTimeout               time.Duration
+	skipRunners                   bool
+	ApplicationRunners            []definition.ApplicationRunner            `wire:",required=false"`
+	ApplicationRunnersWithContext []definition.ApplicationRunnerWithContext `wire:",required=false"`
+	CloserComponents              []definition.CloserComponent              `wire:",required=false"`
+	CloserComponentsWithContext   []definition.CloserComponentWithContext   `wire:",required=false"`
+	EventListeners                []definition.ApplicationEventListener     `wire:",required=false"`
 }
 
 func NewApp() *App {
@@ -161,7 +162,16 @@ func (s *App) callRunners(ctx context.Context) error {
 		s.logger().Info("skip runners")
 		return nil
 	}
-	runners := s.ApplicationRunners
+	runners := make([]any, 0, len(s.ApplicationRunners)+len(s.ApplicationRunnersWithContext))
+	for _, r := range s.ApplicationRunners {
+		if _, ok := r.(definition.ApplicationRunnerWithContext); ok {
+			continue // already covered by ApplicationRunnersWithContext
+		}
+		runners = append(runners, r)
+	}
+	for _, r := range s.ApplicationRunnersWithContext {
+		runners = append(runners, r)
+	}
 	if len(runners) == 0 {
 		s.logger().Trace("find 0 application runner, skip")
 		return nil
@@ -175,13 +185,14 @@ func (s *App) callRunners(ctx context.Context) error {
 		if r, ok := runner.(definition.ApplicationRunnerWithContext); ok {
 			err = r.RunWithContext(ctx)
 		} else {
-			err = runner.Run()
+			err = runner.(definition.ApplicationRunner).Run()
 		}
 		if err != nil {
 			return errors.Wrapf(err, "invoking Run() for runner '%T'", runner)
 		}
 	}
 	s.ApplicationRunners = nil
+	s.ApplicationRunnersWithContext = nil
 	s.logger().Info("all runners started")
 	return nil
 }
@@ -190,6 +201,11 @@ func (s *App) Close() {
 	s.CloseWithContext(context.Background())
 }
 
+// CloseWithContext runs application shutdown. Closers are sorted by the
+// framework ordering rules and invoked in reverse order, sequentially: an
+// Ordered closer with a higher Order value closes earlier, matching a LIFO
+// shutdown of ordered resources. The shutdown context is propagated to every
+// context-aware closer. Errors are logged and do not stop later closers.
 func (s *App) PublishEvent(event definition.ApplicationEvent) error {
 	for _, listener := range s.EventListeners {
 		if err := listener.OnEvent(event); err != nil {
@@ -212,28 +228,38 @@ func (s *App) CloseWithContext(ctx context.Context) {
 			s.logger().Errorf("destroy components: %+v", err)
 		}
 	}
-	s.logger().Infof("close closer components")
-	if len(s.CloserComponents) != 0 {
-		wg := sync.WaitGroup{}
-		wg.Add(len(s.CloserComponents))
-		for _, m := range s.CloserComponents {
-			go func(m definition.CloserComponent) {
-				defer wg.Done()
-				var err error
-				if c, ok := m.(definition.CloserComponentWithContext); ok {
-					err = c.CloseWithContext(ctx)
-				} else {
-					err = m.Close()
-				}
-				if err != nil {
-					err = errors.Wrapf(err, "invoking Close() for closer '%T'", m)
-					s.logger().Errorf("%+v", err)
-				}
-			}(m)
+	s.closeCloserComponents(ctx)
+}
+
+func (s *App) closeCloserComponents(ctx context.Context) {
+	closers := make([]any, 0, len(s.CloserComponents)+len(s.CloserComponentsWithContext))
+	for _, c := range s.CloserComponents {
+		if _, ok := c.(definition.CloserComponentWithContext); ok {
+			continue // already covered by CloserComponentsWithContext
 		}
-		wg.Wait()
-	} else {
+		closers = append(closers, c)
+	}
+	for _, c := range s.CloserComponentsWithContext {
+		closers = append(closers, c)
+	}
+	s.logger().Infof("close closer components")
+	if len(closers) == 0 {
 		s.logger().Trace("find 0 closer component, skip")
+		return
+	}
+	closers = framework_helper.SortOrderedComponents(closers)
+	for i := len(closers) - 1; i >= 0; i-- {
+		m := closers[i]
+		var err error
+		if c, ok := m.(definition.CloserComponentWithContext); ok {
+			err = c.CloseWithContext(ctx)
+		} else {
+			err = m.(definition.CloserComponent).Close()
+		}
+		if err != nil {
+			err = errors.Wrapf(err, "invoking Close() for closer '%T'", m)
+			s.logger().Errorf("%+v", err)
+		}
 	}
 }
 

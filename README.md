@@ -285,7 +285,7 @@ func (r *MyRunner) RunWithContext(ctx context.Context) error { return nil }
 func (c *MyComp) CloseWithContext(ctx context.Context) error { return nil }
 ```
 
-> **Note**: `Init(ctx)` and `AfterPropertiesSet(ctx)` have the same method names as their base interfaces but different signatures, so a component implements one or the other. `RunWithContext` and `CloseWithContext` use distinct method names, allowing a component to implement both the original and context-aware versions.
+> **Note**: `Init(ctx)` and `AfterPropertiesSet(ctx)` have the same method names as their base interfaces but different signatures, so a component implements one or the other. `RunWithContext` and `CloseWithContext` use distinct method names, allowing a component to implement both the original and context-aware versions. Both lifecycle forms are discovered independently: implementing only the context-aware form is enough, and when both are present the context-aware method is called once.
 
 ### 6. Scope
 
@@ -332,7 +332,17 @@ func (l *MyListener) OnEvent(event definition.ApplicationEvent) error {
 }
 ```
 
-Built-in events: `ComponentCreatedEvent` after a component is initialized, `ApplicationStartedEvent` after runners complete, and `ApplicationClosingEvent` before shutdown. On shutdown, destruction-aware post-processors run for created singletons in reverse creation order, then closer components run concurrently. Prototype instances are owned by their callers and are not destroyed automatically.
+Built-in events: `ComponentCreatedEvent` after a component is initialized, `ApplicationStartedEvent` after runners complete, and `ApplicationClosingEvent` before shutdown. On shutdown, destruction-aware post-processors run for created singletons in reverse creation order, then closer components are closed sequentially in reverse sorted order (higher `Order()` closes earlier; unordered closers are unspecified, implement `Ordered` for a deterministic order). Prototype instances are owned by their callers and are not destroyed automatically.
+
+### 9. Extensions
+
+Optional, opt-in packages live under `ext/`:
+
+- `ext/effect` — reversible scoped cleanup (`Scope`: `Add` returns an idempotent disposer; cleanups run LIFO; embed `*effect.Scope` in a component and ioc closes it with the app).
+- `ext/events` — typed `Event[T]`, `Waterfall[T]`, `Bail[T,R]` and `Serial[T,R]` dispatchers with disposers.
+- `ext/assembly` — `Bundle` / `Profile` / patch layering and a factory `Build` that feeds `app.SetComponents`.
+
+See [docs/sdd.md](docs/sdd.md) for the spec-first development process.
 
 ## 🏗️ Architecture
 

@@ -40,6 +40,7 @@ func main() {
 - Tagged fields must be exported/settable. Unexported fields are not scanned.
 - `wire`, `value`, and `prefix` dependencies are required unless the tag includes `required=false`.
 - `ioc.Register` and `app.Settings` use package-global queues consumed by the next `ioc.Run`; prefer `app.SetComponents` and explicit options when isolation matters.
-- Do not assume an interface is active merely because it is declared. In particular, context-aware runners and closers must also implement their non-context base interfaces to be discovered by the current `app.App` fields.
+- Do not assume an interface is active merely because it is declared. Context-aware-only runners/closers are discovered: a type may implement only `RunWithContext` / `CloseWithContext`; if both forms exist, the context form is called once. See references/lifecycle.md.
+- `ext/effect`, `ext/events` and `ext/assembly` are opt-in extension packages. Read their package docs; follow docs/sdd.md for spec-first changes.
 
 Keep changes aligned with existing APIs and tests; avoid adding wrappers or abstractions when a tag, interface, or `app.SettingOption` already expresses the requirement.

@@ -27,6 +27,15 @@ make run_unittest                     # tracked unittest/ and util/ suites
 Run `gofmt` on changed Go files and `git diff --check` before finishing. Do not
 add a new build tool or dependency when the standard Go toolchain is sufficient.
 
+## Spec-Driven Development (SDD)
+
+Non-trivial changes are spec-first: use `docs/sdd.md` and `docs/specs/TEMPLATE.md`;
+put the spec at `docs/specs/NNNN-short-name.md`. Describe observable contracts,
+ordering, errors and acceptance criteria before implementing, map every
+acceptance criterion to a test, then record the commit and close the spec. A
+spec is required for public API/tag changes, lifecycle or ordering changes,
+new `ext/` packages and other observable behavior changes.
+
 ## Release tags
 
 Release tags use `vMAJOR.MINOR.PATCH` (for example, `v1.6.3`). Do not create or
@@ -77,11 +86,14 @@ The public flow is `ioc.Register` / options -> `ioc.Run` -> `app.NewApp` ->
 3. Prepare the factory, component definitions, and post-processors.
 4. Refresh non-lazy singleton components, populate properties, and run initialization
    callbacks.
-5. Invoke `ApplicationRunner` components in order and publish the application
-   started event.
+5. Invoke ApplicationRunner / ApplicationRunnerWithContext components in
+   Ordered/Priority order and publish the application started event.
 6. On close, publish the closing event, run destruction-aware callbacks in
-   reverse singleton creation order, close factory resources, and invoke
-   registered closer components concurrently.
+   reverse singleton creation order, close factory resources, then invoke
+   closer components sequentially in reverse sorted order (higher Order()
+   closes earlier; context-aware closers receive the shutdown context).
+   A component implementing both the base and WithContext forms is invoked
+   once via the WithContext form.
 
 ### Package responsibilities
 
@@ -98,7 +110,7 @@ The public flow is `ioc.Register` / options -> `ioc.Run` -> `app.NewApp` ->
 | `configure` | Configuration abstraction, loaders, and binders |
 | `syslog` | Framework logging and `log/slog` adapter |
 | `debug` | Factory event collection and debug web UI |
-| `ext` | Small opt-in framework extensions |
+| `ext` | Small opt-in framework extensions (`effect`, `events`, `assembly`) |
 
 The three-level singleton cache lives in
 `container/support/singleton_component_registry.go`. Do not duplicate this

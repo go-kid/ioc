@@ -33,7 +33,7 @@ For non-interactive local startup without initializers or runners, use `ext.Skip
 - Wrong interface implementation: inspect `Naming()`, `Primary()`, and `Qualifier()` plus the tag's name/qualifier. A non-slice match is selected as Primary, then a non-aliased candidate, then an implementation-dependent candidate.
 - Registration panics for a function: invoke the function first and register the returned component pointer.
 - Config is missing: distinguish `SetConfigLoader` (replace loaders) from `AddConfigLoader` (append), then verify the path, binder format, placeholder, and tag default.
-- Runner or closer is not called: a type with `RunWithContext` must also implement `Run`; a type with `CloseWithContext` must also implement `Close` to enter the current discovery slices.
+- Runner or closer is not called: context-aware-only implementations are supported (you need only `RunWithContext` or `CloseWithContext`). Verify the exact method signature, receiver type, and registration; if both forms exist the context form is called once.
 - Post-processor property logic is not called: when embedding `DefaultInstantiationAwareComponentPostProcessor`, override `PostProcessAfterInstantiation` to return `true`.
 
 Dependency creation failures include a `dependency resolution failed` chain. Read it from the outer component toward the final missing or failed dependency; retain wrapped causes when reporting or testing the failure.

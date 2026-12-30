@@ -26,7 +26,7 @@ func NewViperBinder(configType string) *ViperBinder {
 func (d *ViperBinder) SetConfig(c []byte) error {
 	err := d.Viper.MergeConfig(bytes.NewBuffer(c))
 	if err != nil {
-		return errors.Wrapf(err, "viper merge config: %s", string(c))
+		return errors.Wrap(err, "viper merge config")
 	}
 	return nil
 }

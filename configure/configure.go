@@ -1,6 +1,7 @@
 package configure
 
 import (
+	"fmt"
 	"github.com/go-kid/ioc/configure/binder"
 	"github.com/go-kid/ioc/configure/loader"
 	"github.com/go-kid/ioc/syslog"
@@ -58,20 +59,30 @@ func (c *configure) loadConfigure() error {
 	c.loaders = framework_helper.SortOrderedComponents(c.loaders)
 	sumLoaders := len(c.loaders)
 	for i, l := range c.loaders {
-		c.logger().Tracef("config loader %T start loading configurations... [%d/%d]", l, i+1, sumLoaders)
+		name := loaderName(l)
+		c.logger().Tracef("config loader %s start loading configurations... [%d/%d]", name, i+1, sumLoaders)
 		config, err := l.LoadConfig()
 		if err != nil {
-			return errors.WithMessagef(err, "loader: %T", l)
+			return errors.WithMessagef(err, "loader %s [%d/%d]", name, i+1, sumLoaders)
 		}
 		if len(config) != 0 {
 			c.logger().Tracef("config binder set configurations with size %d", len(config))
 			err = c.Binder.SetConfig(config)
 			if err != nil {
-				return errors.WithMessagef(err, "raw configuration: %s", string(config))
+				return errors.WithMessagef(err, "set configuration from loader %s [%d/%d]", name, i+1, sumLoaders)
 			}
 		}
 	}
 	return nil
+}
+
+// loaderName identifies a loader in logs and errors without its content:
+// the loader type, plus String() when the loader implements fmt.Stringer.
+func loaderName(l Loader) string {
+	if s, ok := l.(fmt.Stringer); ok {
+		return fmt.Sprintf("%T(%s)", l, s.String())
+	}
+	return fmt.Sprintf("%T", l)
 }
 
 func (c *configure) logger() syslog.Logger {

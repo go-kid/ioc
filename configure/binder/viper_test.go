@@ -27,6 +27,7 @@ func TestViperBinderSupportsJSON(t *testing.T) {
 }
 
 func TestViperBinderRejectsInvalidConfig(t *testing.T) {
-	err := NewViperBinder("yaml").SetConfig([]byte("key: ["))
+	err := NewViperBinder("yaml").SetConfig([]byte("secret: s3cr3t\nkey: ["))
 	assert.ErrorContains(t, err, "viper merge config")
+	assert.NotContains(t, err.Error(), "s3cr3t")
 }

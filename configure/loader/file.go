@@ -14,6 +14,11 @@ func (c FileLoader) Order() int {
 	return 0
 }
 
+// String returns the file path, used to identify the loader in errors.
+func (c FileLoader) String() string {
+	return string(c)
+}
+
 func NewFileLoader(file string) FileLoader {
 	return FileLoader(file)
 }

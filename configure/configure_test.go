@@ -2,6 +2,8 @@ package configure
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	binderpkg "github.com/go-kid/ioc/configure/binder"
@@ -91,6 +93,21 @@ func TestConfigureWrapsLoaderAndBinderErrors(t *testing.T) {
 
 		err := c.Initialize()
 		assert.ErrorIs(t, err, bindErr)
-		assert.ErrorContains(t, err, "raw configuration")
+		assert.ErrorContains(t, err, "loader.RawLoader [1/1]")
+		assert.NotContains(t, err.Error(), "key: value")
+	})
+
+	t.Run("invalid yaml names the file without its content", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "app.yaml")
+		require.NoError(t, os.WriteFile(file, []byte("secret: s3cr3t\ntags: [${a}, b]\n"), 0o600))
+		c := NewConfigure()
+		c.SetBinder(binderpkg.NewViperBinder("yaml"))
+		c.SetLoaders(loader.NewFileLoader(file))
+
+		err := c.Initialize()
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "loader.FileLoader("+file+") [1/1]")
+		assert.ErrorContains(t, err, "yaml: line")
+		assert.NotContains(t, err.Error(), "s3cr3t")
 	})
 }

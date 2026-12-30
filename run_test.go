@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/go-kid/ioc/app"
+	"github.com/go-kid/ioc/configure/loader"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -50,4 +51,45 @@ func TestRunWithContextPropagatesToInitialization(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(a.Close)
 	assert.Equal(t, "context-value", component.value)
+}
+
+type placeholderRuntimeConfig struct {
+	ClusterKey    string   `yaml:"clusterKey"`
+	PublicFileURL string   `yaml:"publicFileURL"`
+	Port          int      `yaml:"port"`
+	KafkaAddr     []string `yaml:"kafkaAddr"`
+}
+
+type placeholderComponent struct {
+	Runtime placeholderRuntimeConfig `prefix:"Runtime"`
+	Stage   string                   `value:"${Runtime.stage}"`
+}
+
+func TestRunResolvesConfigurationPlaceholders(t *testing.T) {
+	c := &placeholderComponent{}
+	RunTest(t,
+		app.SetComponents(c),
+		app.SetConfigLoader(loader.NewRawLoader([]byte(`
+Kafka:
+  addr:
+    - addr1
+    - addr2
+AppConfig:
+  Env: dev
+  Port: 8080
+Runtime:
+  clusterKey: ${AppConfig.Env}
+  stage: ${AppConfig.Env}
+  port: ${AppConfig.Port}
+  kafkaAddr: ${Kafka.addr}
+  publicFileURL: https://api.${AppConfig.Env}.iglooinsure.com/v1/insurforge/public/files
+`))),
+	)
+	assert.Equal(t, placeholderRuntimeConfig{
+		ClusterKey:    "dev",
+		PublicFileURL: "https://api.dev.iglooinsure.com/v1/insurforge/public/files",
+		Port:          8080,
+		KafkaAddr:     []string{"addr1", "addr2"},
+	}, c.Runtime)
+	assert.Equal(t, "dev", c.Stage)
 }

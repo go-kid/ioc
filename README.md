@@ -222,6 +222,24 @@ type T struct {
 }
 ```
 
+#### Placeholders in Configuration Values
+
+After all loaders are merged, `${...}` inside configuration values is resolved, so one value can reference another:
+
+```yaml
+AppConfig:
+  Env: dev
+Runtime:
+  stage: ${AppConfig.Env}                                    # "dev"
+  publicFileURL: https://api.${AppConfig.Env}.example.com    # "https://api.dev.example.com"
+  podEnv: ${POD_ENV:dev}                                     # env var POD_ENV, default "dev"
+```
+
+- `${name}` looks up the configuration path `name` (case-insensitive, full path) first, then the environment variable `name`; `${name:default}` falls back to `default`. Defaults and names may nest placeholders, e.g. `${a:${b}}`.
+- Values merged from later loaders win, and references follow chains; circular references fail startup.
+- A value that is exactly one placeholder keeps the referenced type (number, bool, list, map); otherwise the result is a string. `${Kafka.addr.0}` reads one list element.
+- `\${` writes a literal `${`. A placeholder that resolves to nothing and has no default fails startup; the error lists every such placeholder.
+
 ### 3. Application Startup
 
 **Style 1: Use `ioc.Run` / `ioc.Register`**

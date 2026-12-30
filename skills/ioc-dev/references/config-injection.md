@@ -119,6 +119,29 @@ type Server struct {
 
 `prop:"server.port:8080"` is equivalent to `value:"${server.port:8080}"`.
 
+## Placeholders in configuration values
+
+After all loaders are merged, `Configure.Initialize` resolves `${...}` inside configuration values, so later `Get`, `prefix`, `value`, and `prop` see resolved values.
+
+```yaml
+AppConfig:
+  Env: dev
+Kafka:
+  addr: [addr1, addr2]
+Runtime:
+  stage: ${AppConfig.Env}                          # "dev"
+  url: https://api.${AppConfig.Env}.example.com    # string interpolation
+  brokers: ${Kafka.addr}                           # keeps the list type
+  first: ${Kafka.addr.0}                           # "addr1"
+  podEnv: ${POD_ENV:dev}                           # environment variable, then default
+```
+
+- Lookup order: full configuration path (case-insensitive), then the environment variable with the same name, then `:default`. Names and defaults may nest placeholders.
+- A value that is exactly one placeholder keeps the referenced type; mixed text yields a string.
+- `\${` produces a literal `${`. In YAML use it unquoted or single-quoted; in double quotes write `\\${`.
+- Unresolvable placeholders fail startup with `configure.ErrUnresolvablePlaceholder`, listing every location; cycles fail with `configure.ErrCircularPlaceholder`.
+- Resolution runs once at startup; runtime `Set` calls are not re-resolved.
+
 ## Validation and decode options
 
 Tag arguments follow the first comma. Space-separate multiple validation rules so they remain the value of the `validate` argument:

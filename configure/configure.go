@@ -47,6 +47,9 @@ func (c *configure) Initialize() error {
 	if err != nil {
 		return err
 	}
+	if err = resolvePlaceholders(c.Binder); err != nil {
+		return errors.WithMessage(err, "resolve configuration placeholders")
+	}
 	c.logger().Info("loading configurations finished")
 	return nil
 }

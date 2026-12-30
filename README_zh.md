@@ -222,6 +222,24 @@ type T struct {
 }
 ```
 
+#### 配置值中的占位符
+
+所有 loader 合并完成后，配置值中的 `${...}` 会被解析，因此配置项之间可以互相引用：
+
+```yaml
+AppConfig:
+  Env: dev
+Runtime:
+  stage: ${AppConfig.Env}                                    # "dev"
+  publicFileURL: https://api.${AppConfig.Env}.example.com    # "https://api.dev.example.com"
+  podEnv: ${POD_ENV:dev}                                     # 环境变量 POD_ENV，缺省 "dev"
+```
+
+- `${name}` 先按配置路径 `name`（不区分大小写，写全路径）查找，再查同名环境变量；`${name:default}` 都找不到时使用 `default`。默认值和名称可以嵌套占位符，例如 `${a:${b}}`。
+- 后加载的配置覆盖先加载的，引用可以多级传递；循环引用会使启动失败。
+- 整个值只有一个占位符时保留被引用值的类型（数字、布尔、列表、map），否则结果为字符串。`${Kafka.addr.0}` 读取列表的单个元素。
+- `\${` 表示字面量 `${`。无法解析且没有默认值的占位符会使启动失败，错误信息列出全部这类占位符。
+
 ### 3. 应用启动
 
 **方式一：使用 `ioc.Run`/`ioc.Register`**

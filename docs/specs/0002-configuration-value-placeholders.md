@@ -46,7 +46,7 @@ Resolution runs once in `Configure.Initialize`, after every loader payload is me
 - [x] AC-6: `\${` escapes and unclosed `${` stays literal — `TestPlaceholderEscapeAndUnclosed`.
 - [x] AC-7: unresolvable placeholders fail with `ErrUnresolvablePlaceholder` listing every location — `TestPlaceholderUnresolvedFails`.
 - [x] AC-8: cycles fail with `ErrCircularPlaceholder` — `TestPlaceholderCircularReference`.
-- [x] AC-9: `prefix` and `value` tags bind resolved values, including `int` and `[]string` fields — `TestRunResolvesConfigurationPlaceholders`.
+- [x] AC-9: `prefix` and `value` tags bind resolved values, including `int` and `[]string` fields, and literal sibling values are kept — `TestRunResolvesConfigurationPlaceholders`, `TestPlaceholderKeepsSiblingKeysOfResolvedValues`.
 
 ## Compatibility and risks
 
@@ -66,6 +66,7 @@ Tag placeholders, expressions, binder and loader interfaces are unchanged.
 
 - `configure/placeholder.go`: brace-matching scanner (the tag regex cannot handle nested placeholders), recursion stack for cycle detection, sentinel errors.
 - `configure/configure.go`: calls `resolvePlaceholders` after `loadConfigure`.
+- Resolution happens in memory and each changed top-level subtree is written back whole with one `Binder.Set`. Setting nested leaf paths (v1.6.5, v1.6.6) put them in viper's override layer, which shadowed the sibling keys when a parent path was read: `prefix` binding lost every literal value next to a placeholder. Regression tests: `TestPlaceholderKeepsSiblingKeysOfResolvedValues`, `TestRunResolvesConfigurationPlaceholders` (`timeout`).
 - Docs: README.md, README_zh.md, `skills/ioc-dev/references/config-injection.md`.
 - No deviation from the contract.
 

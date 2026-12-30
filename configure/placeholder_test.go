@@ -159,3 +159,27 @@ copy: ${src}
 	assert.Equal(t, []any{"a.dev"}, c.Get("copy.hosts"))
 	assert.Equal(t, "api.dev.example.com", c.Get("src.host"))
 }
+
+func TestPlaceholderKeepsSiblingKeysOfResolvedValues(t *testing.T) {
+	c, err := initConfig(t, `
+AppConfig:
+  Env: dev
+EinoADKConfig:
+  defaults:
+    trace:
+      host: https://lf
+      env: ${AppConfig.Env}
+      tags: ["${AppConfig.Env}", x]
+    prompt:
+      label: ${AppConfig.Env}
+`)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{
+		"defaults": map[string]any{
+			"trace":  map[string]any{"host": "https://lf", "env": "dev", "tags": []any{"dev", "x"}},
+			"prompt": map[string]any{"label": "dev"},
+		},
+	}, c.Get("EinoADKConfig"))
+	assert.Equal(t, "https://lf", c.Get("EinoADKConfig.defaults.trace").(map[string]any)["host"])
+	assert.Equal(t, "dev", c.Get("appconfig.env"))
+}

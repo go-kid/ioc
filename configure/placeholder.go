@@ -29,20 +29,32 @@ var (
 // a string. \${ escapes a literal ${. Placeholders that resolve to nothing
 // and have no default fail with an error listing all of them.
 func resolvePlaceholders(b Binder) error {
-	r := &placeholderResolver{binder: b, resolving: map[string]bool{}}
+	r := &placeholderResolver{binder: b, resolving: map[string]bool{}, resolved: map[string]any{}}
 	root, ok := b.Get("").(map[string]any)
 	if !ok {
 		return nil
 	}
+	// Resolve everything in memory first and write back whole top-level
+	// subtrees: a binder such as viper keeps Set values in an override layer
+	// that shadows the sibling keys of a nested path.
+	writes := map[string]any{}
 	for key, val := range root {
-		if err := r.resolveTree(key, val); err != nil {
+		if !containsPlaceholder(val) {
+			continue
+		}
+		resolved, err := r.resolveKey(key)
+		if err != nil {
 			return err
 		}
+		writes[key] = resolved
 	}
 	if len(r.unresolved) != 0 {
 		sort.Strings(r.unresolved)
 		return errors.Wrapf(ErrUnresolvablePlaceholder, "add the configuration path or environment variable, or give a default as ${name:default}:\n  %s",
 			strings.Join(r.unresolved, "\n  "))
+	}
+	for key, val := range writes {
+		b.Set(key, val)
 	}
 	return nil
 }
@@ -50,30 +62,9 @@ func resolvePlaceholders(b Binder) error {
 type placeholderResolver struct {
 	binder     Binder
 	resolving  map[string]bool
+	resolved   map[string]any
 	stack      []string
 	unresolved []string
-}
-
-// resolveTree resolves every leaf under path and writes changed leaves back.
-// Slices are written back as a whole.
-func (r *placeholderResolver) resolveTree(path string, val any) error {
-	if m, ok := val.(map[string]any); ok {
-		for k, v := range m {
-			if err := r.resolveTree(path+"."+k, v); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	if !containsPlaceholder(val) {
-		return nil
-	}
-	resolved, err := r.resolveKey(path)
-	if err != nil {
-		return err
-	}
-	r.binder.Set(path, resolved)
-	return nil
 }
 
 func containsPlaceholder(val any) bool {
@@ -102,6 +93,9 @@ func (r *placeholderResolver) resolveKey(path string) (any, error) {
 	if r.resolving[key] {
 		return nil, errors.Wrapf(ErrCircularPlaceholder, "%s -> %s", strings.Join(r.stack, " -> "), path)
 	}
+	if val, ok := r.resolved[key]; ok {
+		return val, nil
+	}
 	val := r.binder.Get(path)
 	if !containsPlaceholder(val) {
 		return val, nil
@@ -116,7 +110,7 @@ func (r *placeholderResolver) resolveKey(path string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.binder.Set(path, resolved)
+	r.resolved[key] = resolved
 	return resolved, nil
 }
 

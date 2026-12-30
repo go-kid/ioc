@@ -58,6 +58,7 @@ type placeholderRuntimeConfig struct {
 	PublicFileURL string   `yaml:"publicFileURL"`
 	Port          int      `yaml:"port"`
 	KafkaAddr     []string `yaml:"kafkaAddr"`
+	Timeout       int      `yaml:"timeout"`
 }
 
 type placeholderComponent struct {
@@ -82,6 +83,7 @@ Runtime:
   stage: ${AppConfig.Env}
   port: ${AppConfig.Port}
   kafkaAddr: ${Kafka.addr}
+  timeout: 30
   publicFileURL: https://api.${AppConfig.Env}.iglooinsure.com/v1/insurforge/public/files
 `))),
 	)
@@ -90,6 +92,7 @@ Runtime:
 		PublicFileURL: "https://api.dev.iglooinsure.com/v1/insurforge/public/files",
 		Port:          8080,
 		KafkaAddr:     []string{"addr1", "addr2"},
+		Timeout:       30,
 	}, c.Runtime)
 	assert.Equal(t, "dev", c.Stage)
 }
